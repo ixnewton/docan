@@ -33,7 +33,6 @@ class _DesktopImageScreenState extends State<DesktopImageScreen> {
   String? _historyFolder;
   DateTime? _expandedDay;
   SavedImageRecord? _selectedHistoryRecord;
-  final Set<String> _savedImageIds = <String>{};
 
   @override
   void initState() {
@@ -135,7 +134,6 @@ class _DesktopImageScreenState extends State<DesktopImageScreen> {
     try {
       final service = context.read<ImageGenerationService>();
       final filePath = await service.saveImageToHistory(image);
-      _savedImageIds.add(image.id);
       await _refreshHistory();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -222,7 +220,7 @@ class _DesktopImageScreenState extends State<DesktopImageScreen> {
   Future<bool> _confirmExit() async {
     final service = context.read<ImageGenerationService>();
     final unsaved = service.generatedImages
-        .where((image) => !_savedImageIds.contains(image.id))
+        .where((image) => !service.isSaved(image))
         .toList();
     if (unsaved.isEmpty) return true;
 
@@ -426,10 +424,14 @@ class _DesktopImageScreenState extends State<DesktopImageScreen> {
                 ),
                 Icon(Icons.image, color: theme.primaryColor),
                 const SizedBox(width: AppConstants.spacingS),
-                Text(
-                  'Image Creator',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Text(
+                    'Image Creator',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -466,6 +468,7 @@ class _DesktopImageScreenState extends State<DesktopImageScreen> {
                               bottom: AppConstants.spacingS,
                             ),
                             child: _ImageThumbnail(
+                              key: ValueKey('thumb-${image.id}'),
                               image: image,
                               isSelected: isSelected,
                               onTap: () {
@@ -476,7 +479,6 @@ class _DesktopImageScreenState extends State<DesktopImageScreen> {
                               },
                               onDelete: () {
                                 service.deleteImage(image.id);
-                                _savedImageIds.remove(image.id);
                                 if (_selectedImage?.id == image.id) {
                                   setState(() {
                                     _selectedImage =
@@ -498,22 +500,6 @@ class _DesktopImageScreenState extends State<DesktopImageScreen> {
                   ),
           ),
 
-          // Clear all button
-          if (service.generatedImages.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.all(AppConstants.spacingM),
-              child: TextButton.icon(
-                onPressed: () {
-                  service.clearImages();
-                  setState(() {
-                    _selectedImage = null;
-                  });
-                },
-                icon: const Icon(Icons.delete_sweep, size: 18),
-                label: const Text('Clear All'),
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-              ),
-            ),
         ],
       ),
     );
@@ -815,6 +801,7 @@ class _ImageThumbnail extends StatelessWidget {
   final VoidCallback onDelete;
 
   const _ImageThumbnail({
+    super.key,
     required this.image,
     required this.isSelected,
     required this.onTap,
@@ -1122,6 +1109,7 @@ class _DaySection extends StatelessWidget {
                       bottom: AppConstants.spacingS,
                     ),
                     child: _SavedImageThumbnail(
+                      key: ValueKey('saved-${record.fileName}'),
                       record: record,
                       folder: folder,
                       onTap: () => onOpen(record),
@@ -1142,6 +1130,7 @@ class _SavedImageThumbnail extends StatelessWidget {
   final VoidCallback onTap;
 
   const _SavedImageThumbnail({
+    super.key,
     required this.record,
     required this.folder,
     required this.onTap,

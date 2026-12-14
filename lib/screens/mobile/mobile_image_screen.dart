@@ -21,7 +21,6 @@ class _MobileImageScreenState extends State<MobileImageScreen> {
   Map<ImageGenProvider, bool> _configuredProviders = {};
   ImageSize _selectedSize = ImageSize.large;
   GeneratedImage? _selectedImage;
-  final Set<String> _savedImageIds = <String>{};
 
   @override
   void initState() {
@@ -70,7 +69,7 @@ class _MobileImageScreenState extends State<MobileImageScreen> {
   Future<bool> _confirmExit() async {
     final service = context.read<ImageGenerationService>();
     final unsaved = service.generatedImages
-        .where((image) => !_savedImageIds.contains(image.id))
+        .where((image) => !service.isSaved(image))
         .toList();
     if (unsaved.isEmpty) return true;
 
@@ -98,7 +97,6 @@ class _MobileImageScreenState extends State<MobileImageScreen> {
     try {
       final service = context.read<ImageGenerationService>();
       await service.saveImageToHistory(image);
-      _savedImageIds.add(image.id);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

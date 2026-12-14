@@ -312,6 +312,7 @@ class ImageGenerationService extends ChangeNotifier {
   bool _isGenerating = false;
   String? _error;
   final List<GeneratedImage> _generatedImages = [];
+  final Set<String> _savedImageIds = <String>{};
   ComfyUISettings _comfyUISettings = const ComfyUISettings();
   Map<String, Map<String, UsageStats>> _imageUsage = {};
   List<SavedImageRecord> _imageHistory = [];
@@ -328,6 +329,22 @@ class ImageGenerationService extends ChangeNotifier {
   bool get isGenerating => _isGenerating;
   String? get error => _error;
   List<GeneratedImage> get generatedImages => _generatedImages;
+
+  /// Whether a session image has been saved (drives the exit alert)
+  bool isSaved(GeneratedImage image) =>
+      _savedImageIds.contains(image.id);
+
+  /// Test hook: marks a session image as saved without file I/O
+  @visibleForTesting
+  void markSavedForTest(GeneratedImage image) =>
+      _savedImageIds.add(image.id);
+
+  /// Test hook: inserts a generated image into the session list
+  @visibleForTesting
+  void addGeneratedImageForTest(GeneratedImage image) {
+    _generatedImages.insert(0, image);
+    notifyListeners();
+  }
   ComfyUISettings get comfyUISettings => _comfyUISettings;
 
   /// Initialize the service
@@ -463,6 +480,7 @@ class ImageGenerationService extends ChangeNotifier {
         savedAt: DateTime.now(),
       ),
     );
+    _savedImageIds.add(image.id);
     await _storage.setImageHistory(
       SavedImageRecord.listToJson(_imageHistory),
     );
@@ -1304,12 +1322,14 @@ class ImageGenerationService extends ChangeNotifier {
   /// Clear generated images
   void clearImages() {
     _generatedImages.clear();
+    _savedImageIds.clear();
     notifyListeners();
   }
 
   /// Delete a specific image
   void deleteImage(String id) {
     _generatedImages.removeWhere((img) => img.id == id);
+    _savedImageIds.remove(id);
     notifyListeners();
   }
 

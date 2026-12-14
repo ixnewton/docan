@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -12,10 +15,18 @@ import 'utils/screen_size_helper.dart';
 import 'screens/mobile/mobile_chat_screen.dart';
 import 'screens/desktop/desktop_chat_screen.dart';
 
+/// Window management (close interception) is desktop-only; the plugin has
+/// no Android/iOS implementation and its channel would be missing there.
+bool get isDesktopPlatform =>
+    !kIsWeb &&
+    (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await windowManager.ensureInitialized();
+  if (isDesktopPlatform) {
+    await windowManager.ensureInitialized();
+  }
 
   // Initialize Hive for local storage
   await Hive.initFlutter();
@@ -71,15 +82,19 @@ class _DocanAppState extends State<DocanApp> with WindowListener {
   @override
   void initState() {
     super.initState();
-    windowManager.addListener(this);
-    // Intercept window close so unsaved images in the Image Creator can
-    // prompt before the application exits
-    windowManager.setPreventClose(true);
+    if (isDesktopPlatform) {
+      windowManager.addListener(this);
+      // Intercept window close so unsaved images in the Image Creator can
+      // prompt before the application exits
+      windowManager.setPreventClose(true);
+    }
   }
 
   @override
   void dispose() {
-    windowManager.removeListener(this);
+    if (isDesktopPlatform) {
+      windowManager.removeListener(this);
+    }
     super.dispose();
   }
 

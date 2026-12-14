@@ -39,10 +39,10 @@ dependencies:
   crypto: ^3.0.3
   
   # File picking
-  file_picker: ^8.0.0
+  file_picker: ^10.0.0
   image_picker: ^1.0.7
   mime: ^2.0.0
-  desktop_drop: ^0.5.0
+  desktop_drop: ^0.8.4
   
   # Animations
   flutter_animate: ^4.5.0

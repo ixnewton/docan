@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../config/constants.dart';
 import '../models/chat_message.dart';
 import '../services/clipboard_service.dart';
+import '../utils/platform_info.dart';
 import 'streaming_markdown.dart';
 
 /// Standard Material Design message bubble
@@ -34,6 +35,7 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
   late Animation<Offset> _slideAnimation;
   bool _isHovered = false;
   Timer? _selectionDebounce;
+  String? _lastSelectedPlainText;
 
   @override
   void initState() {
@@ -62,23 +64,38 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
     super.dispose();
   }
 
-  void _onTextSelectionChanged(TextSelection selection, String fullText) {
-    // Cancel previous debounce timer
+  /// Publishes the selected text to the Linux PRIMARY selection (middle
+  /// click paste) without touching the CLIPBOARD
+  void _publishPrimarySelection(String? text) {
     _selectionDebounce?.cancel();
-    
-    // Set PRIMARY selection when text is selected for middle-click paste
-    if (selection.isValid && !selection.isCollapsed) {
-      // Debounce to avoid rapid clipboard updates during selection
-      _selectionDebounce = Timer(const Duration(milliseconds: 300), () {
-        final selectedText = fullText.substring(
-          selection.start,
-          selection.end,
-        );
-        if (selectedText.isNotEmpty) {
-          ClipboardService.setText(selectedText);
-        }
-      });
+    if (text == null || text.isEmpty) return;
+    _selectionDebounce = Timer(const Duration(milliseconds: 300), () {
+      ClipboardService.setPrimary(text);
+    });
+  }
+
+  /// Desktop context menu with a single Copy action that keeps the
+  /// selection visible after copying
+  Widget _buildCopyContextMenu(
+    BuildContext context,
+    TextSelectionToolbarAnchors anchors,
+    String? Function() getSelectedText,
+  ) {
+    final selected = getSelectedText();
+    if (selected == null || selected.isEmpty) {
+      return const SizedBox.shrink();
     }
+    return AdaptiveTextSelectionToolbar.buttonItems(
+      anchors: anchors,
+      buttonItems: [
+        ContextMenuButtonItem(
+          label: 'Copy',
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: selected));
+          },
+        ),
+      ],
+    );
   }
 
   @override
@@ -216,14 +233,24 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                   padding: const EdgeInsets.all(AppConstants.bubblePadding),
                   child: isUser
                       ? SelectionArea(
-                          child: SelectableText(
+                          onSelectionChanged: (content) {
+                            _lastSelectedPlainText = content?.plainText;
+                            _publishPrimarySelection(content?.plainText);
+                          },
+                          contextMenuBuilder: isDesktopPlatform
+                              ? (context, selectableRegionState) =>
+                                    _buildCopyContextMenu(
+                                      context,
+                                      selectableRegionState
+                                          .contextMenuAnchors,
+                                      () => _lastSelectedPlainText,
+                                    )
+                              : null,
+                          child: Text(
                             widget.message.content,
                             style: theme.textTheme.bodyLarge?.copyWith(
                               color: textColor,
                             ),
-                            onSelectionChanged: (selection, cause) {
-                              _onTextSelectionChanged(selection, widget.message.content);
-                            },
                           ),
                         )
                       : widget.message.content.trim().isEmpty
@@ -235,9 +262,27 @@ class _ChatMessageBubbleState extends State<ChatMessageBubble>
                           selectable: false,
                         )
                       : SelectionArea(
+                          onSelectionChanged: (content) {
+                            _lastSelectedPlainText = content?.plainText;
+                            _publishPrimarySelection(content?.plainText);
+                          },
+                          contextMenuBuilder: isDesktopPlatform
+                              ? (context, selectableRegionState) =>
+                                    _buildCopyContextMenu(
+                                      context,
+                                      selectableRegionState
+                                          .contextMenuAnchors,
+                                      () => _lastSelectedPlainText,
+                                    )
+                              : null,
                           child: StreamingMarkdown(
                             data: widget.message.content,
                             textColor: textColor,
+                            // Plain text widgets: the surrounding
+                            // SelectionArea owns selection and the context
+                            // menu (the inner SelectableTexts would show
+                            // their own Select-all menus)
+                            selectable: false,
                           ),
                         ),
                 ),

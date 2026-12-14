@@ -1,4 +1,4 @@
-package gitlab.openlyst.docan
+package uk.cxorg.docan
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -55,6 +55,17 @@ class FileProcessor {
     'webp', 'bmp', 'tiff', 'svg'
   };
 
+  /// OpenRouter: text-based files are inlined as text (works for any
+  /// model), so the list covers common text, log and code extensions
+  static const Set<String> _openrouterSupportedTypes = {
+    'pdf', 'txt', 'md', 'json', 'csv', 'log', 'docx', 'doc', 'xlsx',
+    'xls', 'pptx', 'ppt', 'html', 'htm', 'xml', 'rtf', 'yml', 'yaml',
+    'ini', 'cfg', 'conf', 'toml', 'properties', 'sh', 'py', 'js', 'ts',
+    'dart', 'java', 'kt', 'c', 'cpp', 'h', 'hpp', 'cs', 'go', 'rs',
+    'rb', 'php', 'sql', 'diff', 'patch', 'jpg', 'jpeg', 'png', 'gif',
+    'webp', 'bmp', 'tiff', 'svg'
+  };
+
   static const Set<String> _claudeSupportedTypes = {
     'pdf', 'txt', 'md', 'json', 'csv', 'docx', 'doc', 'xlsx', 'xls',
     'pptx', 'ppt', 'html', 'xml', 'rtf', 'jpg', 'jpeg', 'png', 'gif',
@@ -102,6 +113,10 @@ class FileProcessor {
     switch (providerName.toLowerCase()) {
       case 'openai':
         return _openaiSupportedTypes;
+      case 'openrouter':
+        // OpenRouter routes to many models; text-based files are inlined
+        // as text (works for any model) and images as data URLs
+        return _openrouterSupportedTypes;
       case 'claude':
         return _claudeSupportedTypes;
       case 'gemini':

@@ -371,11 +371,25 @@ class OpenAIService implements AIService {
               },
             });
           } else if (attachment.type == AttachmentType.file) {
-            // For files, we'll include them as document data
-            content.add({
-              'type': 'text',
-              'text': '\n\n--- Document: ${attachment.name} ---\n${FileProcessor.formatFileInfo(attachment)}\n',
-            });
+            // Include the extracted text content so follow-up messages
+            // keep access to the file (the metadata alone is not enough)
+            String filePart;
+            try {
+              final textContent = FileProcessor.extractTextContentSync(
+                attachment,
+              );
+              filePart =
+                  '\n\n--- Document: ${attachment.name} ---\n'
+                  '${FileProcessor.formatFileInfo(attachment)}\n\n$textContent';
+            } catch (e) {
+              debugPrint(
+                '[$logTag] Failed to extract text from ${attachment.name}: $e',
+              );
+              filePart =
+                  '\n\n--- Document: ${attachment.name} ---\n'
+                  '${FileProcessor.formatFileInfo(attachment)}\n';
+            }
+            content.add({'type': 'text', 'text': filePart});
           }
         }
         
